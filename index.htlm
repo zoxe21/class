@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리반 스마트 학사일정 & 준비물 알리미</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .card-hover {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes ring-bell {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(15deg); }
+            30% { transform: rotate(-12deg); }
+            45% { transform: rotate(10deg); }
+            60% { transform: rotate(-8deg); }
+            75% { transform: rotate(4deg); }
+        }
+        .animate-bell {
+            animation: ring-bell 1.5s ease-in-out infinite;
+            transform-origin: top center;
+        }
+        @keyframes slide-in-right {
+            from { transform: translateX(110%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .push-toast-enter {
+            animation: slide-in-right 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 & 학교 홈페이지 연동 컨트롤 바 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- 타이틀 및 상태 배지 -->
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
+                        <i class="fa-solid fa-graduation-cap text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">
+                                우리반 스마트 학사일정 & 준비물 알리미
+                            </h1>
+                            <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse-soft"></span>
+                                학교 홈페이지 데이터 연동됨
+                            </span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            정보 프로젝트 프로토타입 · 학교 홈페이지 학사일정 자동 파싱 및 D-2 스마트 준비물 알람
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 우측 액션 버튼 (알림 센터, 알람 설정, 일정 등록, 초기화) -->
+                <div class="flex items-center gap-2 self-start md:self-auto relative">
+                    <!-- 스마트 알림 센터 종 버튼 -->
+                    <div class="relative">
+                        <button onclick="toggleNotificationCenter()" id="bell-btn" title="D-2 스마트 알림 센터"
+                            class="relative p-2.5 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl border border-slate-200 transition">
+                            <i id="header-bell-icon" class="fa-solid fa-bell text-base"></i>
+                            <span id="alarm-badge-count" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow-sm">
+                                0
+                            </span>
+                        </button>
+
+                        <!-- 알림 센터 드롭다운 팝오버 -->
+                        <div id="notification-popover" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                            <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-sm flex items-center gap-2">
+                                        <i class="fa-solid fa-bell text-amber-400"></i>
+                                        <span>스마트 학사일정 알림 센터</span>
+                                    </h3>
+                                    <p id="popover-threshold-label" class="text-[11px] text-slate-300 mt-0.5">
+                                        현재 기준: D-2 이하 핵심 일정 자동 알림
+                                    </p>
+                                </div>
+                                <button onclick="openAlarmSettingsModal()" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-semibold transition">
+                                    <i class="fa-solid fa-sliders mr-1"></i>설정
+                                </button>
+                            </div>
+
+                            <div id="notification-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                <!-- 동적 알람 목록 렌더링 -->
+                            </div>
+
+                            <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <button onclick="triggerPushSimulation()" class="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-bolt"></i>
+                                    <span>D-2 알람 시뮬레이션 테스트</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 알람 기준 설정 버튼 -->
+                    <button onclick="openAlarmSettingsModal()" id="alarm-status-pill" title="알람 시작 시점 및 효과음 설정"
+                        class="inline-flex items-center gap-1.5 px-3 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold rounded-xl transition">
+                        <i class="fa-solid fa-clock"></i>
+                        <span id="header-alarm-rule-text">D-2 알람 ON</span>
+                    </button>
+
+                    <button onclick="openAddScheduleModal()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">일정 직접 등록</span>
+                        <span class="sm:hidden">등록</span>
+                    </button>
+                    <button onclick="resetDemoData()" title="초기 샘플 데이터로 되돌리기" class="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 transition">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 학교 홈페이지 URL 연동 시뮬레이션 바 (정보 수업 발표용) -->
+            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 shrink-0">
+                    <i class="fa-solid fa-globe text-indigo-500"></i>
+                    <span>학교 홈페이지 URL:</span>
+                </div>
+                <div class="relative flex-1">
+                    <input type="text" id="school-url-input" value="https://school.gyo6.net/changwon-high/schedule" 
+                        class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+                        placeholder="학교 홈페이지 학사일정 주소를 입력하세요">
+                </div>
+                <button onclick="simulateHomepageSync()" id="sync-btn" class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                    <span>학사일정 불러오기 (파싱 시뮬레이션)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- 우측 상단 스마트폰 스타일 푸시 알람 팝업 컨테이너 -->
+        <div id="push-alarm-container" class="fixed top-20 right-4 sm:right-6 z-50 flex flex-col gap-3 w-80 sm:w-96 pointer-events-none"></div>
+
+        <!-- 하단 일반 토스트 메시지 컨테이너 -->
+        <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- 0. D-2 이내 긴급 알람 상단 브리핑 배너 (활성 알람이 있을 때 자동 노출) -->
+        <section id="urgent-alarm-banner" class="hidden">
+            <!-- 자바스크립트로 동적 렌더링 -->
+        </section>
+
+        <!-- 1. 오늘/다가오는 주요 일정 하이라이트 대시보드 -->
+        <section aria-label="다가오는 주요 일정">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-bell text-amber-500"></i>
+                    <span>다가오는 핵심 학사일정 & 필수 준비물 브리핑</span>
+                </h2>
+                <span id="today-date-label" class="text-xs font-medium text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200"></span>
+            </div>
+
+            <div id="highlight-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 자바스크립트로 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 2. 필터 및 검색 바 -->
+        <section class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <!-- 카테고리 필터 탭 -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="category-filters">
+                <button data-cat="전체" class="filter-btn active px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition shrink-0">전체</button>
+                <button data-cat="시험/평가" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">시험/평가</button>
+                <button data-cat="교내행사" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">교내행사</button>
+                <button data-cat="체험학습" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">체험학습</button>
+                <button data-cat="방학/휴업" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0">방학/휴업</button>
+            </div>
+
+            <!-- 검색창 -->
+            <div class="relative w-full md:w-72">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                <input type="text" id="search-input" placeholder="일정명 또는 준비물 검색..." 
+                    class="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+            </div>
+        </section>
+
+        <!-- 3. 메인 분할 뷰: 좌측 학사일정 리스트 & 우측 선택된 일정 상세/준비물 체크리스트 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- 좌측: 학사일정 목록 (7컬럼) -->
+            <div class="lg:col-span-7 space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-regular fa-calendar-check text-indigo-600"></i>
+                        <span>학사일정 목록</span>
+                        <span id="schedule-count" class="text-xs font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full">0건</span>
+                    </h3>
+                    <span class="text-xs text-slate-400">일정을 클릭하면 준비물을 관리할 수 있어요</span>
+                </div>
+
+                <div id="schedule-list" class="space-y-3">
+                    <!-- 자바스크립트로 일정 카드 목록 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 우측: 상세 정보 및 준비물 체크리스트 패널 (5컬럼) -->
+            <div class="lg:col-span-5 lg:sticky lg:top-36">
+                <div id="detail-panel" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <!-- 자바스크립트로 선택된 일정 상세 & 체크리스트 렌더링 -->
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 파싱 시뮬레이션 모달 (정보 수업 발표용 시각화) -->
+    <div id="sync-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <i class="fa-solid fa-code text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-lg">학교 홈페이지 데이터 연동 중</h3>
+                    <p class="text-xs text-slate-500">HTML 파싱 및 키워드 기반 준비물 자동 매칭 엔진</p>
+                </div>
+            </div>
+
+            <!-- 터미널 스타일 로그 출력 -->
+            <div id="sync-logs" class="bg-slate-900 text-emerald-400 font-mono text-xs p-4 rounded-xl space-y-1.5 h-44 overflow-y-auto mb-4">
+                <!-- 로그가 순차적으로 추가됨 -->
+            </div>
+
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden mb-2">
+                <div id="sync-progress" class="bg-indigo-600 h-full w-0 transition-all duration-300"></div>
+            </div>
+            <p id="sync-status-text" class="text-xs text-center text-slate-500 font-medium">서버 연결 준비 중...</p>
+        </div>
+    </div>
+
+    <!-- D-2 알람 설정 모달 -->
+    <div id="alarm-settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-bell text-amber-500"></i>
+                    <span>D-2 스마트 자동 알람 설정</span>
+                </h3>
+                <button onclick="closeAlarmSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- 전체 알람 마스터 스위치 -->
+                <div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">자동 알람 시스템 활성화</p>
+                        <p class="text-xs text-slate-500">설정한 D-Day 범위 진입 시 준비물 알람을 울립니다</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-alarm-enabled" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+
+                <!-- 알람 시작 기준일 선택 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-2">알람 시작 기준 시점 선택</label>
+                    <div class="grid grid-cols-4 gap-2" id="threshold-options">
+                        <button type="button" data-days="3" class="threshold-btn py-2.5 rounded-xl border text-xs font-bold transition">D-3부터</button>
+                        <button type="button" data-days="2" class="threshold-btn py-2.5 rounded-xl border text-xs font-bold transition">D-2부터</button>
+                        <button type="button" data-days="1" class="threshold-btn py-2.5 rounded-xl border text-xs font-bold transition">D-1부터</button>
+                        <button type="button" data-days="0" class="threshold-btn py-2.5 rounded-xl border text-xs font-bold transition">당일만</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">* 기본값은 <strong class="text-slate-600">D-2부터</strong>이며, 준비물을 미리 챙길 수 있도록 이틀 전부터 알려줍니다.</p>
+                </div>
+
+                <!-- 알람 효과음 옵션 -->
+                <div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">푸시 알람 효과음 (Web Audio)</p>
+                        <p class="text-xs text-slate-500">알람 팝업 등장 시 부드러운 알림음을 재생합니다</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-alarm-sound" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+
+                <!-- 시연용 즉시 테스트 버튼 -->
+                <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+                    <button type="button" onclick="closeAlarmSettingsModal(); triggerPushSimulation();" class="flex-1 py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-bell"></i>
+                        <span>지금 D-2 알람 테스트하기</span>
+                    </button>
+                    <button type="button" onclick="saveAlarmSettings()" class="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">
+                        설정 저장
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 새 학사일정 등록 모달 -->
+    <div id="add-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-100">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-plus text-indigo-600"></i>
+                    <span>새 학사일정 & 준비물 등록</span>
+                </h3>
+                <button onclick="closeAddScheduleModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="add-schedule-form" onsubmit="handleAddSchedule(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">날짜 선택 *</label>
+                        <input type="date" id="new-date" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">카테고리 *</label>
+                        <select id="new-category" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            <option value="시험/평가">시험/평가</option>
+                            <option value="교내행사">교내행사</option>
+                            <option value="체험학습">체험학습</option>
+                            <option value="방학/휴업">방학/휴업</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">행사 및 일정명 *</label>
+                    <input type="text" id="new-title" required placeholder="예: 2학기 정보 코딩 수행평가" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">상세 안내 메모</label>
+                    <textarea id="new-desc" rows="2" placeholder="예: 파이썬 조건문과 반복문을 활용한 문제 해결 평가" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                        필수 준비물 (쉼표로 구분하여 입력)
+                    </label>
+                    <input type="text" id="new-items" placeholder="예: 필기도구, 알고리즘 설계지, 개인 USB" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p class="text-[11px] text-slate-400 mt-1">* 비워두면 행사명 키워드를 분석해 기본 준비물을 자동 추천합니다.</p>
+                </div>
+
+                <div class="flex items-center justify-between p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-bell text-amber-600 text-sm"></i>
+                        <span class="text-xs font-bold text-slate-700">이 일정에 D-2 자동 알람 켜기</span>
+                    </div>
+                    <input type="checkbox" id="new-alarm-enabled" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeAddScheduleModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">취소</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition">일정 저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 스마트 학사일정 & 준비물 알리미 핵심 로직
+         * 1. 기준 날짜 설정 및 D-Day 계산
+         * 2. 키워드 기반 준비물 자동 추천 엔진 (정보 수업 핵심 알고리즘 시연용)
+         * 3. 로컬 스토리지 상태 관리
+         */
+
+        // 오늘 기준 날짜 (현실적인 데모를 위해 동적 생성하되 초기 샘플을 미래 일정으로 자동 배치)
+        const TODAY = new Date();
+        TODAY.setHours(0, 0, 0, 0);
+
+        // 날짜 포맷 유틸 (YYYY-MM-DD)
+        function formatDateOffset(daysOffset) {
+            const d = new Date(TODAY);
+            d.setDate(d.getDate() + daysOffset);
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        // 키워드 기반 준비물 자동 매칭 사전 (정보 수업 발표 시 설명하기 좋은 규칙 기반 추천 알고리즘)
+        const KEYWORD_SUPPLIES_MAP = {
+            '체육': ['체육복', '운동화', '개인 물통(텀블러)', '수건', '여벌 양말'],
+            '수행평가': ['검정 볼펜', '수정테이프', '평가 안내 유인물', '학생증'],
+            '정보': ['필기도구', '알고리즘 설계 노트', '실습용 USB 메모리'],
+            '코딩': ['필기도구', '알고리즘 설계 노트', '실습용 USB 메모리'],
+            '시험': ['컴퓨터용 사인펜', '수정테이프', '학생증', '아날로그 시계', '필기도구'],
+            '고사': ['컴퓨터용 사인펜', '수정테이프', '학생증', '아날로그 시계', '필기도구'],
+            '체험학습': ['도시락 및 간식', '개인 물통', '편한 복장 및 운동화', '보조배터리', '상비약'],
+            '과학': ['실험복(가운)', '보안경', '탐구 보고서 양식', '필기도구'],
+            '방학': ['가정통신문 파일', '실내화 가방', '방학 계획표'],
+            '건강검진': ['문진표(가정 작성)', '시력 교정용 안경/렌즈', '간편한 복장']
+        };
+
+        // 초기 샘플 학사일정 데이터
+        function getInitialSchedules() {
+            return [
+                {
+                    id: 'sch-1',
+                    date: formatDateOffset(2),
+                    title: '정보 교과 파이썬 코딩 수행평가',
+                    category: '시험/평가',
+                    description: '실습실에서 리스트와 반복문을 활용한 데이터 처리 프로그램을 작성합니다.',
+                    source: '학교 홈페이지 공지 파싱',
+                    alarmEnabled: true,
+                    supplies: [
+                        { id: 's-101', name: '필기도구 및 알고리즘 설계지', checked: true },
+                        { id: 's-102', name: '실습 백업용 개인 USB', checked: false },
+                        { id: 's-103', name: '정보 교과서 및 학습지', checked: false }
+                    ]
+                },
+                {
+                    id: 'sch-2',
+                    date: formatDateOffset(5),
+                    title: '교내 한마음 체육대회',
+                    category: '교내행사',
+                    description: '전교생 반별 대항 체육대회가 대운동장에서 진행됩니다. 안전사고에 유의하세요.',
+                    source: '학교 홈페이지 학사일정',
+                    alarmEnabled: true,
+                    supplies: [
+                        { id: 's-201', name: '반티 및 학교 체육복', checked: true },
+                        { id: 's-202', name: '미끄러지지 않는 운동화', checked: true },
+                        { id: 's-203', name: '대용량 물통(텀블러)', checked: false },
+                        { id: 's-204', name: '선크림 및 개인 수건', checked: false }
+                    ]
+                },
+                {
+                    id: 'sch-3',
+                    date: formatDateOffset(11),
+                    title: '창의융합 과학탐구대회',
+                    category: '교내행사',
+                    description: '과학실 및 시청각실에서 팀별 과학 실험 및 산출물 발표가 열립니다.',
+                    source: '학교 홈페이지 학사일정',
+                    alarmEnabled: true,
+                    supplies: [
+                        { id: 's-301', name: '실험복 및 보안경', checked: false },
+                        { id: 's-302', name: '탐구 보고서 출력본', checked: false },
+                        { id: 's-303', name: '필기도구 및 계산기', checked: false }
+                    ]
+                },
+                {
+                    id: 'sch-4',
+                    date: formatDateOffset(16),
+                    title: '진로·직업 현장체험학습',
+                    category: '체험학습',
+                    description: '지역 스마트팩토리 및 SW 진로체험센터 견학 프로그램 (08:40 운동장 집합)',
+                    source: '학교 홈페이지 가정통신문',
+                    alarmEnabled: true,
+                    supplies: [
+                        { id: 's-401', name: '점심 도시락 및 개인 물통', checked: false },
+                        { id: 's-402', name: '활동하기 편한 복장과 운동화', checked: false },
+                        { id: 's-403', name: '필기용 수첩 및 볼펜', checked: false },
+                        { id: 's-404', name: '멀미약 및 개인 상비약', checked: false }
+                    ]
+                },
+                {
+                    id: 'sch-5',
+                    date: formatDateOffset(24),
+                    title: '정기고사 (지필평가)',
+                    category: '시험/평가',
+                    description: '전 과목 정기고사 기간입니다. 시험 시작 15분 전까지 입실을 완료하세요.',
+                    source: '학교 홈페이지 학사일정',
+                    alarmEnabled: true,
+                    supplies: [
+                        { id: 's-501', name: '컴퓨터용 수성 사인펜 (2자루)', checked: false },
+                        { id: 's-502', name: '수정테이프', checked: false },
+                        { id: 's-503', name: '학생증 (신분 확인용)', checked: false },
+                        { id: 's-504', name: '아날로그 손목시계', checked: false }
+                    ]
+                },
+                {
+                    id: 'sch-6',
+                    date: formatDateOffset(35),
+                    title: '방학식 및 대청소의 날',
+                    category: '방학/휴업',
+                    description: '방학식 후 교실 정리정돈과 개인 사물함 비우기를 진행합니다.',
+                    source: '학교 홈페이지 학사일정',
+                    alarmEnabled: false,
+                    supplies: [
+                        { id: 's-601', name: '사물함 짐 담을 보조가방', checked: false },
+                        { id: 's-602', name: '실내화 주머니', checked: false },
+                        { id: 's-603', name: '가정통신문 보관 파일', checked: false }
+                    ]
+                }
+            ];
+        }
+
+        // 전역 상태
+        let schedules = [];
+        let selectedScheduleId = null;
+        let currentCategory = '전체';
+        let searchQuery = '';
+        let alarmConfig = {
+            enabled: true,
+            thresholdDays: 2, // 기본 D-2부터 알람
+            soundEnabled: true
+        };
+        let tempThresholdDays = 2;
+
+        // 카테고리별 뱃지 스타일 매핑
+        const CATEGORY_STYLES = {
+            '시험/평가': { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: 'fa-pen-to-square', dot: 'bg-rose-500' },
+            '교내행사': { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', icon: 'fa-trophy', dot: 'bg-indigo-500' },
+            '체험학습': { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', icon: 'fa-bus', dot: 'bg-emerald-500' },
+            '방학/휴업': { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', icon: 'fa-sun', dot: 'bg-amber-500' }
+        };
+
+        // 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAlarmConfig();
+            loadSchedules();
+            renderTodayLabel();
+            setupEventListeners();
+            renderAll();
+            // 페이지 로드 시 D-2 이내 활성 알람이 있으면 0.6초 후 자동 푸시 브리핑
+            setTimeout(() => {
+                checkAndTriggerAutoAlarms(false);
+            }, 600);
+        });
+
+        // 알람 설정 로드/저장
+        function loadAlarmConfig() {
+            const saved = localStorage.getItem('smart_school_alarm_config_v1');
+            if (saved) {
+                try {
+                    alarmConfig = { ...alarmConfig, ...JSON.parse(saved) };
+                } catch (e) {}
+            }
+        }
+
+        function saveAlarmConfigToStorage() {
+            localStorage.setItem('smart_school_alarm_config_v1', JSON.stringify(alarmConfig));
+        }
+
+        // 로컬 스토리지에서 불러오기
+        function loadSchedules() {
+            const saved = localStorage.getItem('smart_school_schedules_v1');
+            if (saved) {
+                try {
+                    schedules = JSON.parse(saved);
+                    // 기존 데이터 마이그레이션 (alarmEnabled 속성 보장)
+                    schedules = schedules.map(s => ({
+                        ...s,
+                        alarmEnabled: s.alarmEnabled !== undefined ? s.alarmEnabled : true
+                    }));
+                } catch (e) {
+                    schedules = getInitialSchedules();
+                }
+            } else {
+                schedules = getInitialSchedules();
+                saveSchedules();
+            }
+            // 날짜순 정렬
+            schedules.sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (schedules.length > 0 && !selectedScheduleId) {
+                selectedScheduleId = schedules[0].id;
+            }
+        }
+
+        function saveSchedules() {
+            schedules.sort((a, b) => new Date(a.date) - new Date(b.date));
+            localStorage.setItem('smart_school_schedules_v1', JSON.stringify(schedules));
+        }
+
+        function renderTodayLabel() {
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('today-date-label').textContent = `오늘: ${TODAY.toLocaleDateString('ko-KR', options)}`;
+        }
+
+        // D-Day 계산 함수
+        function calculateDDay(dateStr) {
+            const target = new Date(dateStr);
+            target.setHours(0, 0, 0, 0);
+            const diffTime = target - TODAY;
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            if (diffDays === 0) return { label: 'D-Day', isUrgent: true, days: 0 };
+            if (diffDays > 0) return { label: `D-${diffDays}`, isUrgent: diffDays <= 3, days: diffDays };
+            return { label: `D+${Math.abs(diffDays)}`, isUrgent: false, days: diffDays };
+        }
+
+        // 전체 UI 렌더링
+        function renderAll() {
+            renderAlarmStatusUI();
+            renderUrgentAlarmBanner();
+            renderHighlightCards();
+            renderScheduleList();
+            renderDetailPanel();
+        }
+
+        // 현재 알람 기준(D-2 등)에 해당하는 활성 일정 목록 반환
+        function getTriggeredAlarmSchedules() {
+            if (!alarmConfig.enabled) return [];
+            return schedules.filter(item => {
+                if (!item.alarmEnabled) return false;
+                const dday = calculateDDay(item.date);
+                return dday.days >= 0 && dday.days <= alarmConfig.thresholdDays;
+            });
+        }
+
+        // 상단 헤더 알람 배지 및 알림 센터 목록 렌더링
+        function renderAlarmStatusUI() {
+            const triggered = getTriggeredAlarmSchedules();
+            const badge = document.getElementById('alarm-badge-count');
+            const bellIcon = document.getElementById('header-bell-icon');
+            const ruleText = document.getElementById('header-alarm-rule-text');
+            const statusPill = document.getElementById('alarm-status-pill');
+            const popoverThreshold = document.getElementById('popover-threshold-label');
+            const listContainer = document.getElementById('notification-list');
+
+            const thresholdName = alarmConfig.thresholdDays === 0 ? '당일(D-Day)' : `D-${alarmConfig.thresholdDays}`;
+
+            if (alarmConfig.enabled) {
+                ruleText.textContent = `${thresholdName} 알람 ON`;
+                statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold rounded-xl transition';
+                popoverThreshold.textContent = `현재 기준: ${thresholdName} 이하 핵심 일정 자동 알림`;
+            } else {
+                ruleText.textContent = '알람 꺼짐';
+                statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 text-xs sm:text-sm font-bold rounded-xl transition';
+                popoverThreshold.textContent = '자동 알람이 일시 중지되었습니다';
+            }
+
+            if (triggered.length > 0) {
+                badge.textContent = triggered.length;
+                badge.classList.remove('hidden');
+                bellIcon.classList.add('text-amber-500', 'animate-bell');
+            } else {
+                badge.classList.add('hidden');
+                bellIcon.classList.remove('text-amber-500', 'animate-bell');
+            }
+
+            if (triggered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="p-6 text-center">
+                        <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                            <i class="fa-regular fa-bell-slash"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-700">현재 울린 ${thresholdName} 알람이 없습니다.</p>
+                        <p class="text-[11px] text-slate-400 mt-1">일정이 ${thresholdName} 이내로 다가오면 이곳에 자동 표시됩니다.</p>
+                    </div>`;
+            } else {
+                listContainer.innerHTML = triggered.map(item => {
+                    const dday = calculateDDay(item.date);
+                    const uncheckedItems = item.supplies.filter(s => !s.checked);
+                    return `
+                        <div onclick="selectSchedule('${item.id}'); toggleNotificationCenter(false);" class="p-3.5 hover:bg-amber-50/50 cursor-pointer transition">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-600 text-white">
+                                    ${dday.label} 임박
+                                </span>
+                                <span class="text-[11px] text-slate-400">${item.date}</span>
+                            </div>
+                            <p class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-1">${item.title}</p>
+                            <p class="text-[11px] mt-1 ${uncheckedItems.length > 0 ? 'text-amber-700 font-semibold' : 'text-emerald-600 font-semibold'}">
+                                ${uncheckedItems.length > 0
+                                    ? `⚠️ 아직 안 챙긴 준비물 ${uncheckedItems.length}개 (${uncheckedItems.slice(0, 2).map(s => s.name).join(', ')})`
+                                    : '✅ 모든 필수 준비물을 완벽히 챙겼습니다!'}
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 상단 긴급 D-2 알람 배너 렌더링
+        function renderUrgentAlarmBanner() {
+            const banner = document.getElementById('urgent-alarm-banner');
+            const triggered = getTriggeredAlarmSchedules();
+
+            if (triggered.length === 0) {
+                banner.classList.add('hidden');
+                banner.innerHTML = '';
+                return;
+            }
+
+            const topItem = triggered[0];
+            const dday = calculateDDay(topItem.date);
+            const unchecked = topItem.supplies.filter(s => !s.checked);
+            const extraCount = triggered.length - 1;
+
+            banner.classList.remove('hidden');
+            banner.innerHTML = `
+                <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-bell text-xl animate-bell"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white text-rose-600">
+                                    🔔 ${dday.label} 자동 알람
+                                </span>
+                                <span class="text-xs font-semibold text-amber-100">
+                                    ${topItem.date} 예정 ${extraCount > 0 ? `(외 임박 일정 ${extraCount}건)` : ''}
+                                </span>
+                            </div>
+                            <h3 class="font-extrabold text-base sm:text-lg mt-1">
+                                '${topItem.title}' 일정이 곧 다가옵니다!
+                            </h3>
+                            <p class="text-xs sm:text-sm text-white/95 mt-0.5">
+                                ${unchecked.length > 0
+                                    ? `미챙김 준비물 (${unchecked.length}개): <strong class="underline decoration-amber-200">${unchecked.map(u => u.name).join(', ')}</strong>`
+                                    : '모든 필수 준비물 체크가 완료되었습니다!'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        <button onclick="selectSchedule('${topItem.id}')" class="px-4 py-2 bg-white text-slate-900 hover:bg-amber-50 font-extrabold text-xs sm:text-sm rounded-xl shadow-xs transition">
+                            준비물 바로 체크하기
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 1. 다가오는 핵심 일정 하이라이트 카드 렌더링 (최대 3개)
+        function renderHighlightCards() {
+            const container = document.getElementById('highlight-cards');
+            const upcoming = schedules
+                .filter(s => calculateDDay(s.date).days >= 0)
+                .slice(0, 3);
+
+            if (upcoming.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-3 bg-white rounded-2xl p-6 border border-slate-200 text-center text-slate-500 text-sm">
+                        다가오는 학사일정이 없습니다. 우측 상단 '일정 직접 등록' 버튼을 눌러 새 일정을 추가해보세요!
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = upcoming.map((item, idx) => {
+                const dday = calculateDDay(item.date);
+                const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['교내행사'];
+                const total = item.supplies.length;
+                const checked = item.supplies.filter(s => s.checked).length;
+                const percent = total > 0 ? Math.round((checked / total) * 100) : 100;
+                const isAlarmActive = alarmConfig.enabled && item.alarmEnabled && dday.days >= 0 && dday.days <= alarmConfig.thresholdDays;
+
+                return `
+                <div onclick="selectSchedule('${item.id}')" class="bg-white rounded-2xl p-5 border ${isAlarmActive ? 'border-amber-400 ring-2 ring-amber-100' : (idx === 0 ? 'border-indigo-300 ring-2 ring-indigo-50' : 'border-slate-200')} shadow-sm card-hover cursor-pointer flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold ${style.bg} ${style.text}">
+                                <i class="fa-solid ${style.icon}"></i> ${item.category}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="event.stopPropagation(); toggleScheduleAlarm('${item.id}')" title="${item.alarmEnabled ? 'D-2 알람 켜짐 (클릭하여 끄기)' : 'D-2 알람 꺼짐 (클릭하여 켜기)'}"
+                                    class="w-7 h-7 rounded-lg flex items-center justify-center border transition ${item.alarmEnabled ? 'bg-amber-50 border-amber-300 text-amber-600' : 'bg-slate-50 border-slate-200 text-slate-400'}">
+                                    <i class="fa-solid ${item.alarmEnabled ? 'fa-bell' : 'fa-bell-slash'} text-xs"></i>
+                                </button>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${dday.isUrgent ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white'}">
+                                    ${dday.label}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <h3 class="font-bold text-slate-800 text-base line-clamp-1">${item.title}</h3>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-3">
+                            <span><i class="fa-regular fa-calendar mr-1"></i>${item.date}</span>
+                            ${isAlarmActive ? `<span class="text-[11px] font-bold text-amber-600">🔔 D-${alarmConfig.thresholdDays} 알람 활성</span>` : ''}
+                        </div>
+                        
+                        <!-- 핵심 준비물 미리보기 태그 -->
+                        <div class="flex flex-wrap gap-1.5 mb-4">
+                            ${item.supplies.slice(0, 3).map(sup => `
+                                <span class="text-[11px] px-2 py-0.5 rounded-md border ${sup.checked ? 'bg-slate-50 text-slate-400 line-through border-slate-200' : 'bg-amber-50/70 text-amber-800 border-amber-200/80 font-medium'}">
+                                    ${sup.checked ? '✓ ' : '• '}${sup.name}
+                                </span>
+                            `).join('')}
+                            ${item.supplies.length > 3 ? `<span class="text-[11px] text-slate-400 px-1">+${item.supplies.length - 3}개</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- 준비물 챙김 진행률 -->
+                    <div>
+                        <div class="flex justify-between text-[11px] font-semibold text-slate-500 mb-1">
+                            <span>준비물 챙김 현황</span>
+                            <span class="${percent === 100 ? 'text-emerald-600' : 'text-indigo-600'}">${checked}/${total} 완료 (${percent}%)</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div class="${percent === 100 ? 'bg-emerald-500' : 'bg-indigo-600'} h-full transition-all duration-300" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // 2. 좌측 학사일정 리스트 렌더링
+        function renderScheduleList() {
+            const listContainer = document.getElementById('schedule-list');
+            const filtered = schedules.filter(item => {
+                const matchCat = currentCategory === '전체' || item.category === currentCategory;
+                const q = searchQuery.toLowerCase().trim();
+                const matchQuery = !q || 
+                    item.title.toLowerCase().includes(q) || 
+                    item.description.toLowerCase().includes(q) ||
+                    item.supplies.some(s => s.name.toLowerCase().includes(q));
+                return matchCat && matchQuery;
+            });
+
+            document.getElementById('schedule-count').textContent = `${filtered.length}건`;
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl p-10 border border-slate-200 text-center">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-regular fa-folder-open text-xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">조건에 맞는 학사일정이 없습니다.</p>
+                        <p class="text-xs text-slate-400 mt-1">다른 카테고리를 선택하거나 검색어를 초기화해보세요.</p>
+                    </div>`;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(item => {
+                const isSelected = item.id === selectedScheduleId;
+                const dday = calculateDDay(item.date);
+                const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['교내행사'];
+                const checkedCount = item.supplies.filter(s => s.checked).length;
+                const isAlarmActive = alarmConfig.enabled && item.alarmEnabled && dday.days >= 0 && dday.days <= alarmConfig.thresholdDays;
+
+                return `
+                <div onclick="selectSchedule('${item.id}')" 
+                    class="bg-white rounded-2xl p-4 border transition cursor-pointer flex items-center justify-between gap-4 ${isSelected ? 'border-indigo-600 ring-2 ring-indigo-100 shadow-md' : (isAlarmActive ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200 hover:border-indigo-300')}">
+                    <div class="flex items-start gap-3.5 min-w-0">
+                        <!-- 날짜 박스 -->
+                        <div class="w-14 h-14 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : (isAlarmActive ? 'bg-amber-500 text-white' : 'bg-slate-50 text-slate-700 border border-slate-200')} flex flex-col items-center justify-center shrink-0">
+                            <span class="text-[10px] font-bold uppercase opacity-80">${item.date.slice(5, 7)}월</span>
+                            <span class="text-lg font-black leading-tight">${item.date.slice(8, 10)}</span>
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap mb-1">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${style.bg} ${style.text}">
+                                    ${item.category}
+                                </span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${dday.isUrgent ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}">
+                                    ${dday.label}
+                                </span>
+                                ${isAlarmActive ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">🔔 알람 활성</span>` : ''}
+                                <span class="text-[11px] text-slate-400 hidden sm:inline">· ${item.source}</span>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${item.title}</h4>
+                            <p class="text-xs text-slate-500 truncate mt-0.5">${item.description}</p>
+                        </div>
+                    </div>
+
+                    <!-- 우측 개별 알람 토글, 준비물 요약 및 화살표 -->
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <button onclick="event.stopPropagation(); toggleScheduleAlarm('${item.id}')" title="${item.alarmEnabled ? '이 일정의 D-2 알람 끄기' : '이 일정의 D-2 알람 켜기'}"
+                            class="w-8 h-8 rounded-xl border flex items-center justify-center transition ${item.alarmEnabled ? 'bg-amber-50 border-amber-300 text-amber-600 hover:bg-amber-100' : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'}">
+                            <i class="fa-solid ${item.alarmEnabled ? 'fa-bell' : 'fa-bell-slash'} text-xs"></i>
+                        </button>
+                        <div class="text-right hidden sm:block">
+                            <span class="text-xs font-bold ${checkedCount === item.supplies.length && item.supplies.length > 0 ? 'text-emerald-600' : 'text-slate-600'}">
+                                준비물 ${checkedCount}/${item.supplies.length}
+                            </span>
+                            <div class="text-[10px] text-slate-400">체크리스트 보기</div>
+                        </div>
+                        <div class="w-8 h-8 rounded-full ${isSelected ? 'bg-indigo-50 text-indigo-600' : 'text-slate-400'} flex items-center justify-center">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // 3. 우측 상세 정보 및 준비물 체크리스트 패널 렌더링
+        function renderDetailPanel() {
+            const panel = document.getElementById('detail-panel');
+            const item = schedules.find(s => s.id === selectedScheduleId) || schedules[0];
+
+            if (!item) {
+                panel.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">일정을 선택해주세요.</div>`;
+                return;
+            }
+
+            const dday = calculateDDay(item.date);
+            const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['교내행사'];
+            const total = item.supplies.length;
+            const checked = item.supplies.filter(s => s.checked).length;
+            const percent = total > 0 ? Math.round((checked / total) * 100) : 0;
+
+            panel.innerHTML = `
+                <!-- 상단 헤더 영역 -->
+                <div class="p-5 bg-gradient-to-br from-indigo-600 to-indigo-700 text-white">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-xs">
+                            <i class="fa-solid ${style.icon}"></i> ${item.category}
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleScheduleAlarm('${item.id}')" class="px-2.5 py-0.5 rounded-full text-xs font-bold flex items-center gap-1 transition ${item.alarmEnabled ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-slate-900/40 text-slate-300'}">
+                                <i class="fa-solid ${item.alarmEnabled ? 'fa-bell text-amber-300' : 'fa-bell-slash'}"></i>
+                                <span>${item.alarmEnabled ? `D-${alarmConfig.thresholdDays} 알람 ON` : '알람 OFF'}</span>
+                            </button>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">
+                                ${dday.label}
+                            </span>
+                            <button onclick="deleteSchedule('${item.id}')" title="이 일정 삭제" class="text-white/70 hover:text-white p-1 transition">
+                                <i class="fa-regular fa-trash-can text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-extrabold leading-snug">${item.title}</h3>
+                    <p class="text-xs text-indigo-100 mt-1 flex items-center gap-3">
+                        <span><i class="fa-regular fa-calendar mr-1"></i>${item.date}</span>
+                        <span><i class="fa-solid fa-link mr-1"></i>${item.source}</span>
+                    </p>
+                </div>
+
+                <!-- 일정 상세 설명 -->
+                <div class="p-5 border-b border-slate-100 bg-slate-50/60">
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">일정 안내 및 유의사항</h4>
+                    <p class="text-sm text-slate-700 leading-relaxed">${item.description || '등록된 상세 안내가 없습니다.'}</p>
+                </div>
+
+                <!-- 필수 준비물 체크리스트 영역 -->
+                <div class="p-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-backpack text-indigo-600"></i>
+                            <span>필수 준비물 체크리스트</span>
+                        </h4>
+                        <span class="text-xs font-extrabold ${percent === 100 && total > 0 ? 'text-emerald-600' : 'text-indigo-600'}">
+                            ${checked} / ${total} 완료 (${percent}%)
+                        </span>
+                    </div>
+
+                    <!-- 진행률 바 -->
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-4">
+                        <div class="${percent === 100 && total > 0 ? 'bg-emerald-500' : 'bg-indigo-600'} h-full transition-all duration-300" style="width: ${percent}%"></div>
+                    </div>
+
+                    <!-- 체크리스트 목록 -->
+                    <div class="space-y-2 max-h-64 overflow-y-auto pr-1 mb-4">
+                        ${item.supplies.length === 0 ? `
+                            <p class="text-xs text-slate-400 text-center py-4">등록된 준비물이 없습니다. 아래에서 추가해보세요!</p>
+                        ` : item.supplies.map(sup => `
+                            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${sup.checked ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-200 hover:border-indigo-300'} transition group">
+                                <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                                    <input type="checkbox" ${sup.checked ? 'checked' : ''} onchange="toggleSupply('${item.id}', '${sup.id}')"
+                                        class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer">
+                                    <span class="text-sm ${sup.checked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'} truncate">
+                                        ${sup.name}
+                                    </span>
+                                </label>
+                                <button onclick="deleteSupply('${item.id}', '${sup.id}')" class="text-slate-300 hover:text-rose-500 p-1 transition" title="준비물 삭제">
+                                    <i class="fa-solid fa-xmark text-xs"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- 커스텀 준비물 추가 입력 폼 -->
+                    <form onsubmit="addSupplyItem(event, '${item.id}')" class="flex gap-2">
+                        <input type="text" id="new-supply-input" placeholder="직접 챙길 준비물 추가..." 
+                            class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        <button type="submit" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shrink-0">
+                            추가
+                        </button>
+                    </form>
+                </div>
+            `;
+        }
+
+        // 일정 선택
+        function selectSchedule(id) {
+            selectedScheduleId = id;
+            renderScheduleList();
+            renderDetailPanel();
+        }
+
+        // 준비물 체크 토글
+        function toggleSupply(scheduleId, supplyId) {
+            const sch = schedules.find(s => s.id === scheduleId);
+            if (!sch) return;
+            const sup = sch.supplies.find(item => item.id === supplyId);
+            if (sup) {
+                sup.checked = !sup.checked;
+                saveSchedules();
+                renderAll();
+                if (sch.supplies.every(s => s.checked) && sch.supplies.length > 0) {
+                    showToast(`🎉 '${sch.title}' 준비물을 모두 챙겼습니다!`, 'success');
+                }
+            }
+        }
+
+        // 준비물 개별 추가
+        function addSupplyItem(e, scheduleId) {
+            e.preventDefault();
+            const input = document.getElementById('new-supply-input');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const sch = schedules.find(s => s.id === scheduleId);
+            if (sch) {
+                sch.supplies.push({
+                    id: 'sup-' + Date.now(),
+                    name: name,
+                    checked: false
+                });
+                saveSchedules();
+                renderAll();
+                showToast(`준비물 '${name}' 항목이 추가되었습니다.`);
+            }
+        }
+
+        // 준비물 개별 삭제
+        function deleteSupply(scheduleId, supplyId) {
+            const sch = schedules.find(s => s.id === scheduleId);
+            if (sch) {
+                sch.supplies = sch.supplies.filter(s => s.id !== supplyId);
+                saveSchedules();
+                renderAll();
+            }
+        }
+
+        // 일정 삭제
+        function deleteSchedule(scheduleId) {
+            schedules = schedules.filter(s => s.id !== scheduleId);
+            if (selectedScheduleId === scheduleId) {
+                selectedScheduleId = schedules.length > 0 ? schedules[0].id : null;
+            }
+            saveSchedules();
+            renderAll();
+            showToast('선택한 학사일정이 삭제되었습니다.');
+        }
+
+        // 일정별 개별 알람 ON/OFF 토글
+        function toggleScheduleAlarm(scheduleId) {
+            const sch = schedules.find(s => s.id === scheduleId);
+            if (!sch) return;
+            sch.alarmEnabled = !sch.alarmEnabled;
+            saveSchedules();
+            renderAll();
+            showToast(
+                sch.alarmEnabled
+                    ? `🔔 '${sch.title}' 일정의 D-${alarmConfig.thresholdDays} 알람이 켜졌습니다.`
+                    : `🔕 '${sch.title}' 일정의 알람이 꺼졌습니다.`
+            );
+        }
+
+        // 알림 센터 드롭다운 토글
+        function toggleNotificationCenter(forceState) {
+            const popover = document.getElementById('notification-popover');
+            const isHidden = popover.classList.contains('hidden');
+            const shouldShow = forceState !== undefined ? forceState : isHidden;
+            if (shouldShow) {
+                popover.classList.remove('hidden');
+            } else {
+                popover.classList.add('hidden');
+            }
+        }
+
+        // 알람 설정 모달 제어
+        function openAlarmSettingsModal() {
+            toggleNotificationCenter(false);
+            document.getElementById('setting-alarm-enabled').checked = alarmConfig.enabled;
+            document.getElementById('setting-alarm-sound').checked = alarmConfig.soundEnabled;
+            tempThresholdDays = alarmConfig.thresholdDays;
+            updateThresholdButtonStyles();
+
+            const modal = document.getElementById('alarm-settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAlarmSettingsModal() {
+            const modal = document.getElementById('alarm-settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateThresholdButtonStyles() {
+            document.querySelectorAll('.threshold-btn').forEach(btn => {
+                const days = Number(btn.dataset.days);
+                if (days === tempThresholdDays) {
+                    btn.className = 'threshold-btn py-2.5 rounded-xl border border-indigo-600 bg-indigo-600 text-white text-xs font-extrabold transition shadow-xs';
+                } else {
+                    btn.className = 'threshold-btn py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 text-xs font-bold transition';
+                }
+            });
+        }
+
+        function saveAlarmSettings() {
+            alarmConfig.enabled = document.getElementById('setting-alarm-enabled').checked;
+            alarmConfig.soundEnabled = document.getElementById('setting-alarm-sound').checked;
+            alarmConfig.thresholdDays = tempThresholdDays;
+            saveAlarmConfigToStorage();
+            closeAlarmSettingsModal();
+            renderAll();
+
+            const label = alarmConfig.thresholdDays === 0 ? '당일(D-Day)' : `D-${alarmConfig.thresholdDays}`;
+            showToast(
+                alarmConfig.enabled
+                    ? `알람 설정 저장 완료: ${label}부터 자동 알림이 작동합니다.`
+                    : '자동 알람 시스템이 비활성화되었습니다.',
+                'success'
+            );
+            if (alarmConfig.enabled) {
+                checkAndTriggerAutoAlarms(true);
+            }
+        }
+
+        // Web Audio API를 이용한 부드러운 스마트폰 푸시 알람 비프음 재생
+        function playAlarmChime() {
+            if (!alarmConfig.soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+
+                // 두 음계(E5 -> A5) 부드러운 차임벨
+                [659.25, 880].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.15, now + idx * 0.14 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.35);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.36);
+                });
+            } catch (e) {
+                // 브라우저 자동재생 정책으로 차단된 경우 무시
+            }
+        }
+
+        // 조건에 맞는 일정 감지 시 우측 상단 푸시 알림 카드 띄우기
+        function checkAndTriggerAutoAlarms(playSound = true) {
+            const triggered = getTriggeredAlarmSchedules();
+            if (triggered.length === 0) return;
+            showPushAlarmCard(triggered[0], playSound);
+        }
+
+        // 정보 수업 발표용 D-2 알람 시뮬레이션 테스트 버튼 동작
+        function triggerPushSimulation() {
+            toggleNotificationCenter(false);
+            const triggered = getTriggeredAlarmSchedules();
+            const target = triggered[0] || schedules.find(s => calculateDDay(s.date).days >= 0) || schedules[0];
+            if (!target) {
+                showToast('시연할 학사일정이 없습니다. 먼저 일정을 등록해주세요.');
+                return;
+            }
+            showPushAlarmCard(target, true, true);
+        }
+
+        // 스마트폰/브라우저 푸시 알림 스타일 팝업 카드 생성
+        function showPushAlarmCard(scheduleItem, playSound = true, isDemoTest = false) {
+            if (playSound) playAlarmChime();
+
+            const container = document.getElementById('push-alarm-container');
+            const dday = calculateDDay(scheduleItem.date);
+            const unchecked = scheduleItem.supplies.filter(s => !s.checked);
+            const cardId = 'push-' + Date.now();
+
+            const card = document.createElement('div');
+            card.id = cardId;
+            card.className = 'pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-amber-400 p-4 push-toast-enter';
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                            <i class="fa-solid fa-bell text-xs animate-bell"></i>
+                        </span>
+                        <div>
+                            <span class="text-[11px] font-extrabold text-amber-700 uppercase tracking-tight">
+                                ${isDemoTest ? '🔔 D-2 알람 시뮬레이션' : `🔔 ${dday.label} 스마트 학사일정 알람`}
+                            </span>
+                            <p class="text-[10px] text-slate-400">방금 전 · 우리반 스마트 알리미</p>
+                        </div>
+                    </div>
+                    <button onclick="document.getElementById('${cardId}')?.remove()" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+
+                <h4 class="font-extrabold text-slate-900 text-sm mb-1">
+                    [${dday.label}] ${scheduleItem.title}
+                </h4>
+                <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                    ${unchecked.length > 0
+                        ? `챙겨야 할 준비물 <strong class="text-rose-600">${unchecked.length}개</strong>: ${unchecked.map(u => u.name).join(', ')}`
+                        : '모든 준비물이 체크 완료되었습니다! 당일 늦지 않게 등교하세요.'}
+                </p>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="selectSchedule('${scheduleItem.id}'); document.getElementById('${cardId}')?.remove();"
+                        class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">
+                        체크리스트 열기
+                    </button>
+                    <button onclick="document.getElementById('${cardId}')?.remove()"
+                        class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition">
+                        확인
+                    </button>
+                </div>
+            `;
+
+            container.appendChild(card);
+
+            // 7초 후 자동 닫힘
+            setTimeout(() => {
+                const el = document.getElementById(cardId);
+                if (el) {
+                    el.style.transition = 'all 0.3s ease';
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateX(110%)';
+                    setTimeout(() => el.remove(), 300);
+                }
+            }, 7000);
+        }
+
+        // 키워드 기반 준비물 자동 생성 헬퍼
+        function autoRecommendSupplies(title, category) {
+            let recommended = new Set();
+            for (const [keyword, items] of Object.entries(KEYWORD_SUPPLIES_MAP)) {
+                if (title.includes(keyword)) {
+                    items.forEach(i => recommended.add(i));
+                }
+            }
+            if (recommended.size === 0) {
+                if (category === '시험/평가') recommended = new Set(['필기도구', '수정테이프', '학생증']);
+                else if (category === '체험학습') recommended = new Set(['개인 물통', '편한 복장', '필기구']);
+                else recommended = new Set(['개인 필기도구', '안내 가정통신문']);
+            }
+            return Array.from(recommended).map((name, i) => ({
+                id: `auto-${Date.now()}-${i}`,
+                name,
+                checked: false
+            }));
+        }
+
+        // 새 일정 등록 모달 제어
+        function openAddScheduleModal() {
+            document.getElementById('new-date').value = formatDateOffset(3);
+            document.getElementById('add-modal').classList.remove('hidden');
+            document.getElementById('add-modal').classList.add('flex');
+        }
+
+        function closeAddScheduleModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+            document.getElementById('add-modal').classList.remove('flex');
+            document.getElementById('add-schedule-form').reset();
+        }
+
+        function handleAddSchedule(e) {
+            e.preventDefault();
+            const date = document.getElementById('new-date').value;
+            const category = document.getElementById('new-category').value;
+            const title = document.getElementById('new-title').value.trim();
+            const desc = document.getElementById('new-desc').value.trim();
+            const itemsRaw = document.getElementById('new-items').value.trim();
+            const alarmEnabled = document.getElementById('new-alarm-enabled').checked;
+
+            let supplies = [];
+            if (itemsRaw) {
+                supplies = itemsRaw.split(',')
+                    .map(s => s.trim())
+                    .filter(Boolean)
+                    .map((name, idx) => ({ id: `custom-${Date.now()}-${idx}`, name, checked: false }));
+            } else {
+                supplies = autoRecommendSupplies(title, category);
+            }
+
+            const newSch = {
+                id: 'sch-' + Date.now(),
+                date,
+                title,
+                category,
+                description: desc || `${title} 관련 교내 안내사항을 확인하세요.`,
+                source: '사용자 직접 등록',
+                alarmEnabled,
+                supplies
+            };
+
+            schedules.push(newSch);
+            selectedScheduleId = newSch.id;
+            saveSchedules();
+            closeAddScheduleModal();
+            renderAll();
+            showToast(`'${title}' 일정 및 준비물(${supplies.length}개)이 등록되었습니다!`, 'success');
+
+            // 새로 등록한 일정이 D-2 이내라면 즉시 푸시 알람 발동
+            const dday = calculateDDay(newSch.date);
+            if (alarmConfig.enabled && newSch.alarmEnabled && dday.days >= 0 && dday.days <= alarmConfig.thresholdDays) {
+                setTimeout(() => showPushAlarmCard(newSch, true), 400);
+            }
+        }
+
+        // 학교 홈페이지 파싱 연동 시뮬레이션 (정보 수업 발표 핵심 데모 기능)
+        function simulateHomepageSync() {
+            const url = document.getElementById('school-url-input').value.trim() || 'https://school.gyo6.net/schedule';
+            const modal = document.getElementById('sync-modal');
+            const logs = document.getElementById('sync-logs');
+            const progress = document.getElementById('sync-progress');
+            const statusText = document.getElementById('sync-status-text');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            logs.innerHTML = '';
+            progress.style.width = '10%';
+
+            const steps = [
+                { p: 25, text: '학교 홈페이지 HTTP GET 요청 전송 중...', log: `> CONNECT ${url}` },
+                { p: 50, text: '학사일정 HTML DOM 테이블 추출 중...', log: `> PARSE <table class="school-calendar"> 성공 (신규 1건 발견)` },
+                { p: 75, text: '행사명 키워드 분석 및 준비물 매칭 중...', log: `> NLP_MATCH: "학생 건강검진 및 시력검사" -> 키워드 [건강검진] 매칭` },
+                { p: 100, text: '데이터 동기화 완료!', log: `> DONE: 준비물 3개 자동 생성 및 DB 반영 완료.` }
+            ];
+
+            let stepIdx = 0;
+            const interval = setInterval(() => {
+                if (stepIdx < steps.length) {
+                    const s = steps[stepIdx];
+                    progress.style.width = `${s.p}%`;
+                    statusText.textContent = s.text;
+                    const pEl = document.createElement('p');
+                    pEl.textContent = s.log;
+                    logs.appendChild(pEl);
+                    logs.scrollTop = logs.scrollHeight;
+                    stepIdx++;
+                } else {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+
+                        // 새로운 파싱 일정 추가 (중복 방지)
+                        const exists = schedules.some(s => s.title.includes('학생 건강검진'));
+                        if (!exists) {
+                            const parsedEvent = {
+                                id: 'sch-parsed-' + Date.now(),
+                                date: formatDateOffset(2), // 파싱 즉시 D-2 알람 시연이 가능하도록 D-2 날짜로 수집
+                                title: '학생 건강검진 및 시력검사',
+                                category: '교내행사',
+                                description: '학교 홈페이지 공지사항에서 자동 수집된 일정입니다. 보건실 및 강당에서 학년별로 실시합니다.',
+                                source: '학교 홈페이지 자동 파싱',
+                                alarmEnabled: true,
+                                supplies: autoRecommendSupplies('건강검진', '교내행사')
+                            };
+                            schedules.push(parsedEvent);
+                            selectedScheduleId = parsedEvent.id;
+                            saveSchedules();
+                            renderAll();
+                            showToast('학교 홈페이지에서 새 일정 [학생 건강검진]을 불러왔습니다!', 'success');
+                            if (alarmConfig.enabled) {
+                                setTimeout(() => showPushAlarmCard(parsedEvent, true), 450);
+                            }
+                        } else {
+                            showToast('학교 홈페이지와 이미 최신 상태로 동기화되어 있습니다.');
+                        }
+                    }, 600);
+                }
+            }, 550);
+        }
+
+        // 필터 및 검색 이벤트 리스너
+        function setupEventListeners() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-indigo-600', 'text-white');
+                        b.classList.add('bg-slate-100', 'text-slate-600');
+                    });
+                    btn.classList.remove('bg-slate-100', 'text-slate-600');
+                    btn.classList.add('bg-indigo-600', 'text-white');
+                    currentCategory = btn.dataset.cat;
+                    renderScheduleList();
+                });
+            });
+
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                renderScheduleList();
+            });
+
+            // 알람 기준일 선택 버튼 이벤트
+            document.querySelectorAll('.threshold-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tempThresholdDays = Number(btn.dataset.days);
+                    updateThresholdButtonStyles();
+                });
+            });
+
+            // 알림 센터 외부 클릭 시 닫기
+            document.addEventListener('click', (e) => {
+                const popover = document.getElementById('notification-popover');
+                const bellBtn = document.getElementById('bell-btn');
+                if (popover && !popover.classList.contains('hidden') && !popover.contains(e.target) && !bellBtn.contains(e.target)) {
+                    popover.classList.add('hidden');
+                }
+            });
+        }
+
+        // 초기 데이터 복원
+        function resetDemoData() {
+            localStorage.removeItem('smart_school_schedules_v1');
+            localStorage.removeItem('smart_school_alarm_config_v1');
+            alarmConfig = { enabled: true, thresholdDays: 2, soundEnabled: true };
+            selectedScheduleId = null;
+            loadSchedules();
+            renderAll();
+            showToast('초기 샘플 학사일정 및 D-2 알람 설정으로 복원되었습니다.');
+        }
+
+        // 커스텀 토스트 메시지 (alert 대체)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-slate-900 border-emerald-500' : 'bg-slate-800 border-indigo-400';
+            toast.className = `${bgColor} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg border-l-4 flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i class="fa-solid ${type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-indigo-400'}"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
